@@ -47,7 +47,24 @@ export function validatePlan(plan) {
 
 const rateRange = (v) => (Array.isArray(v) ? [v[0], v[1]] : [v - 1, v + 1]);
 const hrRange = (v) => (Array.isArray(v) ? [v[0], v[1]] : [0, v]);
-const newStats = () => ({ n: 0, rateSum: 0, rateN: 0, hrSum: 0, hrN: 0, maxHr: 0, wattSum: 0, wattN: 0 });
+const newStats = () => ({ n: 0, rateSum: 0, rateN: 0, hrSum: 0, hrN: 0, maxHr: 0, wattSum: 0, wattN: 0, kcal: 0 });
+
+// Calories per hour while rowing. Concept2's formula is 4 x watts + 300, where the 300 is the
+// cost of moving an 80 kg body up and down the slide. Here that part scales with body weight
+// (3.75 kcal per kg per hour), so an 80 kg rower gets exactly the Concept2 number.
+export function kcalPerHour(watts, weightKg) {
+  if (!(watts > 0)) return 0;
+  const kg = weightKg > 0 ? weightKg : 80;
+  return 4 * watts + 3.75 * kg;
+}
+
+// Watts from a split per 500 m (Concept2's pace-to-power formula), for when the rower sends no watts.
+export function wattsFromSplit(split500) {
+  if (!(split500 > 0) || split500 >= 600) return null;
+  return 2.8 / (split500 / 500) ** 3;
+}
+
+const round0 = (v) => (v == null ? null : Math.round(v));
 const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null);
 const round1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
 
@@ -76,6 +93,7 @@ export class WorkoutRunner {
     this.segments = workout ? expandSegments(workout.segments) : null;
     this.speak = speak;
     this.s = { cueEvery: 60, splitTolerance: 3, ...settings };
+    this.weightKg = Number(settings.weightKg) || null;
     this.onFinish = onFinish;
     this.armed = false;
     this.started = false;
@@ -98,8 +116,12 @@ export class WorkoutRunner {
     }
     const t = (x.at - this.startAt) / 1000;
     const d = x.distance - this.baseDist;
+    // Seconds since the last sample, counted toward calories only while the boat is moving.
+    // Capped so a long pause or a dropout doesn't add a big lump.
+    const moving = this.last ? d > this.last.d : false;
+    const dt = moving ? Math.min(5, Math.max(0, t - this.last.t)) : 0;
     this.last = { t, d, x };
-    this._accumulate(x);
+    this._accumulate(x, dt);
     if (this.segments) this._segmentTick(x, t, d);
     else this._freeTick(x, t, d);
   }
@@ -122,14 +144,17 @@ export class WorkoutRunner {
     }
   }
 
-  _accumulate(x) {
+  _accumulate(x, dt = 0) {
     const cur = this.segStats[this.segStats.length - 1];
+    const watts = x.watts > 0 ? x.watts : wattsFromSplit(x.split500);
+    const kcal = (kcalPerHour(watts, this.weightKg) * dt) / 3600;
     for (const st of [this.overall, cur]) {
       if (!st) continue;
       st.n++;
       if (x.strokeRate > 0) { st.rateSum += x.strokeRate; st.rateN++; }
       if (x.heartRate > 0) { st.hrSum += x.heartRate; st.hrN++; st.maxHr = Math.max(st.maxHr, x.heartRate); }
       if (x.watts > 0) { st.wattSum += x.watts; st.wattN++; }
+      st.kcal += kcal;
     }
     this.recent.push({
       split: x.split500 > 0 && x.split500 < 600 ? x.split500 : null,
@@ -137,6 +162,8 @@ export class WorkoutRunner {
     });
     if (this.recent.length > 8) this.recent.shift();
   }
+
+  get calories() { return this.overall ? this.overall.kcal : 0; }
 
   _smoothed(key) {
     return avg(this.recent.map((r) => r[key]).filter((v) => v != null));
@@ -282,7 +309,8 @@ export class WorkoutRunner {
     this._closeSegment(t, d);
     const sum = this.summary();
     const splitTxt = sum.avgSplit ? ` Average split ${speakSplit(sum.avgSplit)}.` : '';
-    this.speak(`Workout done. ${Math.round(d)} metres in ${speakDuration(t)}.${splitTxt}`, 'high');
+    const kcalTxt = sum.calories ? ` ${sum.calories} calories.` : '';
+    this.speak(`Workout done. ${Math.round(d)} metres in ${speakDuration(t)}.${splitTxt}${kcalTxt}`, 'high');
     this.onFinish(sum);
   }
 
@@ -299,6 +327,8 @@ export class WorkoutRunner {
       avgWatts: o.wattN ? Math.round(o.wattSum / o.wattN) : null,
       avgHr: o.hrN ? Math.round(o.hrSum / o.hrN) : null,
       maxHr: o.maxHr || null,
+      weightKg: this.weightKg,
+      calories: round0(o.kcal),
       strokes: Math.max(0, Math.round((x.strokes || 0) - this.baseStrokes)),
       completed: !!this.segments && this.segStats.length === this.segments.length && this._reachedEnd(),
       segments: this.segStats.map((s) => ({
@@ -310,6 +340,7 @@ export class WorkoutRunner {
         avgRate: s.rateN ? round1(s.rateSum / s.rateN) : null,
         avgHr: s.hrN ? Math.round(s.hrSum / s.hrN) : null,
         maxHr: s.maxHr || null,
+        calories: round0(s.kcal),
       })),
     };
   }

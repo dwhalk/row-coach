@@ -109,6 +109,8 @@ function renderLive(s) {
   $('liveSplit').textContent = fmtSplit(s.split500);
   $('liveRate').textContent = s.strokeRate ? Math.round(s.strokeRate) : '--';
   $('liveHr').textContent = s.heartRate ?? '--';
+  $('liveWatts').textContent = s.watts > 0 ? Math.round(s.watts) : '--';
+  $('liveKcal').textContent = runner?.started ? Math.round(runner.calories) : 0;
   if (runner?.started && runner.last) {
     $('liveTime').textContent = fmtTime(runner.last.t);
     $('liveDist').textContent = Math.round(runner.last.d);
@@ -123,6 +125,46 @@ function renderLive(s) {
   }
   setStatus();
 }
+
+// ---------- body weight (asked every time the app opens) ----------
+const LB_PER_KG = 2.20462;
+let sessionWeightKg = null;
+
+function showWeight() {
+  const unit = settings.weightUnit || 'kg';
+  $('weightInfo').textContent = sessionWeightKg
+    ? (unit === 'lb' ? `${Math.round(sessionWeightKg * LB_PER_KG * 10) / 10} lb` : `${Math.round(sessionWeightKg * 10) / 10} kg`)
+    : 'not set';
+}
+
+function askWeight() {
+  const dlg = $('weightDlg');
+  const unit = settings.weightUnit || 'kg';
+  $('weightUnit').value = unit;
+  const last = sessionWeightKg || settings.weightKg;
+  $('weightInput').value = last ? Math.round((unit === 'lb' ? last * LB_PER_KG : last) * 10) / 10 : '';
+  if (!dlg.open) dlg.showModal();
+  setTimeout(() => $('weightInput').select(), 50);
+}
+
+$('weightUnit').onchange = () => {
+  // Convert what's typed so switching units doesn't change the weight.
+  const v = Number($('weightInput').value);
+  if (v > 0) $('weightInput').value = Math.round(($('weightUnit').value === 'lb' ? v * LB_PER_KG : v / LB_PER_KG) * 10) / 10;
+};
+$('weightDlg').addEventListener('cancel', (e) => { if (!sessionWeightKg) e.preventDefault(); }); // must answer the first time
+$('weightForm').addEventListener('submit', (e) => {
+  const v = Number($('weightInput').value);
+  const unit = $('weightUnit').value;
+  const kg = unit === 'lb' ? v / LB_PER_KG : v;
+  if (!(kg >= 20 && kg <= 300)) { e.preventDefault(); alert('Enter a weight between 20 and 300 kg (44 to 660 lb).'); return; }
+  sessionWeightKg = Math.round(kg * 10) / 10;
+  settings = { ...settings, weightKg: sessionWeightKg, weightUnit: unit };
+  saveSettings(settings);
+  log(`Weight for this session: ${sessionWeightKg} kg`);
+  if (runner) runner.weightKg = sessionWeightKg; // a change mid-row applies from now on
+  showWeight();
+});
 
 // ---------- workouts ----------
 function renderPlan() {
@@ -151,10 +193,11 @@ function usePlan(p, from) {
 
 function startWorkout() {
   if (!rower?.connected) { alert('Connect the rower first.'); return; }
+  if (!sessionWeightKg) { askWeight(); return; }
   const idx = $('workoutSel').value;
   localStorage.setItem('lastWorkout', idx);
   const workout = idx === '' ? null : plan.workouts[Number(idx)];
-  runner = new WorkoutRunner({ workout, speak, settings, onFinish: onWorkoutFinished });
+  runner = new WorkoutRunner({ workout, speak, settings: { ...settings, weightKg: sessionWeightKg }, onFinish: onWorkoutFinished });
   recording = { rows: [], source: rower.name, planName: workout ? plan?.name || null : null };
   runner.arm();
   $('btnStart').disabled = true;
@@ -187,7 +230,8 @@ async function onWorkoutFinished(summary) {
   };
   recording = null;
   await saveSession(session);
-  $('liveSeg').textContent = `Saved: ${session.distanceM} m in ${fmtTime(session.durationSec)}`;
+  $('liveSeg').textContent = `Saved: ${session.distanceM} m in ${fmtTime(session.durationSec)}` +
+    (session.calories != null ? ` · ${session.calories} kcal` : '');
   log(`Session saved: ${session.id}`);
   await renderSessions();
   if (settings.autoSync && syncConfigured(settings)) syncAll();
@@ -207,7 +251,7 @@ async function renderSessions() {
     div.querySelector('b').textContent = `${s.startedAt.slice(0, 16).replace('T', ' ')} · ${name}`;
     div.querySelector('span').textContent =
       `${s.distanceM} m · ${fmtTime(s.durationSec)} · ${fmtSplit(s.avgSplit)}/500m · ${s.avgRate ?? '--'} s/min` +
-      (s.avgHr ? ` · ${s.avgHr} bpm` : '') + (s.synced ? ' · ✓ synced' : '');
+      (s.avgHr ? ` · ${s.avgHr} bpm` : '') + (s.calories != null ? ` · ${s.calories} kcal` : '') + (s.synced ? ' · ✓ synced' : '');
     el.append(div);
   }
   if (all.length > 10) el.append(Object.assign(document.createElement('div'), { className: 'muted', textContent: `+ ${all.length - 10} older` }));
@@ -278,6 +322,7 @@ function readSettings() {
 $('btnConnect').onclick = connectRower;
 $('btnHr').onclick = connectHr;
 $('btnStart').onclick = startWorkout;
+$('btnWeight').onclick = askWeight;
 $('btnStop').onclick = () => runner?.finish();
 $('btnExport').onclick = exportAll;
 $('btnSync').onclick = syncAll;
@@ -301,6 +346,8 @@ async function init() {
   const lastSource = localStorage.getItem('lastSource');
   if (lastSource) $('sourceSel').value = lastSource;
   renderSettings();
+  showWeight();
+  askWeight();
   if (!plan) {
     try { usePlan(await (await fetch('plans/example-plan.json')).json(), 'example'); } catch { renderPlan(); }
   } else {
