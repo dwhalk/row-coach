@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Row Coach</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#101418">
+  <link rel="icon" href="icons/icon-192.png">
+  <style>
+    :root { color-scheme: dark; --bg:#101418; --card:#1a2027; --text:#e8edf2; --muted:#8a96a3; --accent:#4fb3ff; --ok:#5fd38d; --warn:#ffb454; }
+    * { box-sizing: border-box; }
+    body { margin:0; padding:16px 16px 48px; background:var(--bg); color:var(--text); font:16px/1.4 system-ui, sans-serif; max-width:640px; margin-inline:auto; }
+    h1 { font-size:20px; margin:0; }
+    h2 { font-size:15px; margin:0 0 10px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+    header { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:12px; }
+    #status { color:var(--muted); font-size:14px; text-align:right; }
+    section, details { background:var(--card); border-radius:12px; padding:14px; margin-bottom:12px; }
+    summary { cursor:pointer; color:var(--muted); font-weight:600; }
+    details[open] summary { margin-bottom:10px; }
+    button, select, input, textarea { font:inherit; color:var(--text); background:#0e1216; border:1px solid #2c3540; border-radius:10px; padding:10px 12px; }
+    button { background:#243140; border-color:#2f4152; cursor:pointer; min-height:44px; }
+    button.primary { background:var(--accent); color:#04121f; border:none; font-weight:700; }
+    button:disabled { opacity:.4; }
+    select, input[type=text], input[type=number], input[type=password], textarea { width:100%; }
+    textarea { min-height:90px; font-family:ui-monospace, monospace; font-size:13px; }
+    .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+    .row > * { flex:1 1 auto; }
+    label { display:block; font-size:14px; color:var(--muted); margin-top:8px; }
+    #liveSplit { font-size:56px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1; }
+    .stats { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-top:10px; text-align:center; }
+    .stats b { display:block; font-size:22px; font-variant-numeric:tabular-nums; }
+    .stats span { font-size:12px; color:var(--muted); }
+    #liveSeg { margin-top:10px; color:var(--warn); min-height:1.4em; }
+    .session { padding:8px 0; border-bottom:1px solid #2c3540; font-size:14px; }
+    .session:last-child { border-bottom:none; }
+    .muted { color:var(--muted); font-size:14px; }
+    .ok { color:var(--ok); }
+    pre { white-space:pre-wrap; font-size:12px; max-height:300px; overflow:auto; margin:0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Row Coach</h1>
+    <div id="status">Not connected</div>
+  </header>
+
+  <section id="live">
+    <div class="muted">Split /500m</div>
+    <div id="liveSplit">--</div>
+    <div class="stats">
+      <div><b id="liveTime">0:00</b><span>time</span></div>
+      <div><b id="liveDist">0</b><span>metres</span></div>
+      <div><b id="liveRate">--</b><span>s/min</span></div>
+      <div><b id="liveHr">--</b><span>bpm</span></div>
+    </div>
+    <div id="liveSeg"></div>
+  </section>
+
+  <section>
+    <h2>1 · Connect</h2>
+    <select id="sourceSel">
+      <option value="usb">S4 over USB cable</option>
+      <option value="ble">Bluetooth rower (ComModule / bridge)</option>
+      <option value="sim">Simulator (real time)</option>
+      <option value="sim10">Simulator (10x speed)</option>
+    </select>
+    <div class="row">
+      <button id="btnConnect" class="primary">Connect rower</button>
+      <button id="btnHr">Connect heart rate</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>2 · Row</h2>
+    <select id="workoutSel"></select>
+    <div class="row">
+      <button id="btnStart" class="primary">Start</button>
+      <button id="btnStop" disabled>Stop &amp; save</button>
+    </div>
+    <p class="muted" style="margin:8px 0 0">The clock starts on your first stroke.</p>
+  </section>
+
+  <section>
+    <h2>Sessions</h2>
+    <div id="sessionList" class="muted">None yet.</div>
+    <div class="row">
+      <button id="btnExport">Export all</button>
+      <button id="btnSync">Sync to GitHub</button>
+    </div>
+  </section>
+
+  <details>
+    <summary>Plan</summary>
+    <div id="planInfo" class="muted"></div>
+    <div class="row"><button id="btnPullPlan">Load plan from GitHub</button></div>
+    <label>Or choose a plan file <input type="file" id="planFile" accept=".json,application/json"></label>
+    <label>Or paste plan JSON <textarea id="planText"></textarea></label>
+    <div class="row"><button id="btnPastePlan">Use pasted plan</button></div>
+  </details>
+
+  <details>
+    <summary>Settings</summary>
+    <label>Status cue every (seconds, 0 = off) <input type="number" id="setCueEvery" min="0" step="10"></label>
+    <label>Voice speed <input type="number" id="setVoiceRate" min="0.5" max="2" step="0.1"></label>
+    <label>Split tolerance before a nudge (seconds) <input type="number" id="setTol" min="1" step="1"></label>
+    <label>GitHub owner <input type="text" id="setOwner" autocomplete="off" autocapitalize="off"></label>
+    <label>GitHub repo <input type="text" id="setRepo" autocomplete="off" autocapitalize="off"></label>
+    <label>Branch <input type="text" id="setBranch" autocomplete="off" autocapitalize="off"></label>
+    <label>GitHub token (fine-grained, this repo only) <input type="password" id="setToken" autocomplete="off"></label>
+    <label><input type="checkbox" id="setAutoSync"> Sync after each workout</label>
+    <div class="row">
+      <button id="btnSaveSettings" class="primary">Save settings</button>
+      <button id="btnTestVoice">Test voice</button>
+    </div>
+  </details>
+
+  <details>
+    <summary>Debug log</summary>
+    <pre id="log"></pre>
+  </details>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

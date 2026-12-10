@@ -1,0 +1,54 @@
+{
+  "name": "Starter week",
+  "notes": "Example plan. Replace with one Claude writes for you (see README).",
+  "workouts": [
+    {
+      "id": "test-3min",
+      "name": "Quick test (3 min)",
+      "segments": [
+        { "label": "Easy", "duration": 60, "rate": [18, 22] },
+        { "label": "Steady", "duration": 90, "split": "2:15", "rate": [20, 24] },
+        { "label": "Cool down", "duration": 30, "rest": true }
+      ]
+    },
+    {
+      "id": "steady-20",
+      "name": "Steady 20 min",
+      "segments": [
+        { "label": "Warm up", "duration": 300, "rate": [18, 20] },
+        { "label": "Steady", "duration": 900, "split": "2:15", "rate": [20, 22], "hr": [130, 150] },
+        { "label": "Cool down", "duration": 300, "rest": true }
+      ]
+    },
+    {
+      "id": "6x500",
+      "name": "6 x 500 m",
+      "segments": [
+        { "label": "Warm up", "duration": 480, "rate": [18, 22] },
+        {
+          "repeat": 6,
+          "segments": [
+            { "label": "Interval", "distance": 500, "split": "2:00", "rate": [26, 28] },
+            { "label": "Rest", "duration": 90, "rest": true }
+          ]
+        },
+        { "label": "Cool down", "duration": 300, "rest": true }
+      ]
+    },
+    {
+      "id": "4x4min",
+      "name": "4 x 4 min",
+      "segments": [
+        { "label": "Warm up", "duration": 420 },
+        {
+          "repeat": 4,
+          "segments": [
+            { "label": "Piece", "duration": 240, "split": "2:05", "rate": [24, 26], "hr": 175 },
+            { "label": "Rest", "duration": 120, "rest": true }
+          ]
+        },
+        { "label": "Cool down", "duration": 300, "rest": true }
+      ]
+    }
+  ]
+}
