@@ -1,6 +1,6 @@
 // Offline support: network first (so updates arrive), cache as fallback (so it works with no signal).
 // Bump VERSION when you change files if you want old caches cleared.
-const VERSION = 'row-coach-v1';
+const VERSION = 'row-coach-v2';
 const ASSETS = [
   './', './index.html', './app.js', './sources.js', './parsers.js', './engine.js',
   './store.js', './sync.js', './util.js', './manifest.webmanifest',

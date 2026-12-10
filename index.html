@@ -28,7 +28,7 @@
     .row > * { flex:1 1 auto; }
     label { display:block; font-size:14px; color:var(--muted); margin-top:8px; }
     #liveSplit { font-size:56px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1; }
-    .stats { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-top:10px; text-align:center; }
+    .stats { display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-top:10px; text-align:center; }
     .stats b { display:block; font-size:22px; font-variant-numeric:tabular-nums; }
     .stats span { font-size:12px; color:var(--muted); }
     #liveSeg { margin-top:10px; color:var(--warn); min-height:1.4em; }
@@ -36,6 +36,13 @@
     .session:last-child { border-bottom:none; }
     .muted { color:var(--muted); font-size:14px; }
     .ok { color:var(--ok); }
+    dialog { background:var(--card); color:var(--text); border:1px solid #2c3540; border-radius:14px; padding:18px; width:min(92vw, 360px); }
+    dialog::backdrop { background:rgba(0,0,0,.7); }
+    dialog h2 { margin-bottom:6px; }
+    .weightRow { display:flex; gap:8px; margin-top:10px; }
+    .weightRow input { flex:1 1 auto; font-size:28px; font-weight:700; text-align:center; }
+    .weightRow select { flex:0 0 80px; width:80px; }
+    .linkBtn { background:none; border:none; color:var(--accent); padding:0; min-height:0; font-size:14px; }
     pre { white-space:pre-wrap; font-size:12px; max-height:300px; overflow:auto; margin:0; }
   </style>
 </head>
@@ -53,6 +60,8 @@
       <div><b id="liveDist">0</b><span>metres</span></div>
       <div><b id="liveRate">--</b><span>s/min</span></div>
       <div><b id="liveHr">--</b><span>bpm</span></div>
+      <div><b id="liveWatts">--</b><span>watts</span></div>
+      <div><b id="liveKcal">0</b><span>kcal</span></div>
     </div>
     <div id="liveSeg"></div>
   </section>
@@ -78,7 +87,8 @@
       <button id="btnStart" class="primary">Start</button>
       <button id="btnStop" disabled>Stop &amp; save</button>
     </div>
-    <p class="muted" style="margin:8px 0 0">The clock starts on your first stroke.</p>
+    <p class="muted" style="margin:8px 0 0">The clock starts on your first stroke.
+      Weight: <span id="weightInfo">--</span> · <button id="btnWeight" class="linkBtn">change</button></p>
   </section>
 
   <section>
@@ -119,6 +129,18 @@
     <summary>Debug log</summary>
     <pre id="log"></pre>
   </details>
+
+  <dialog id="weightDlg">
+    <form method="dialog" id="weightForm">
+      <h2>Today's weight</h2>
+      <div class="muted">Used to work out calories for this session.</div>
+      <div class="weightRow">
+        <input type="number" id="weightInput" inputmode="decimal" min="20" max="300" step="0.1" required>
+        <select id="weightUnit"><option value="kg">kg</option><option value="lb">lb</option></select>
+      </div>
+      <div class="row"><button class="primary" id="btnWeightOk" value="ok">Continue</button></div>
+    </form>
+  </dialog>
 
   <script type="module" src="app.js"></script>
 </body>

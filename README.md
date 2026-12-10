@@ -91,12 +91,24 @@ Give Claude your recent session files, or the file from **Export all**, then ask
 
 Save the result as `plans/current.json` in your data repo, then tap **Load plan from GitHub** in the app.
 
+## Weight and calories
+
+Each time you open the app, it asks for your weight (kg or lb, prefilled with what you entered last time). Tap **change** under the Start button to fix it.
+
+Calories count only while the boat is moving, using a weight-adjusted version of Concept2's formula:
+
+```
+kcal per hour = 4 x watts + 3.75 x weight in kg
+```
+
+For an 80 kg rower this is exactly Concept2's `4 x watts + 300`. Watts come from the rower; if it sends none, they're worked out from the split (`2.8 / (split / 500)^3`). The number is an estimate, like any rowing machine's.
+
 ## Session files
 
 Each session is saved as `sessions/<date_time>.json`:
 
-- **Summary:** `durationSec`, `distanceM`, `avgSplit`, `avgRate`, `avgWatts`, `avgHr`, `maxHr`, `strokes`, `completed`.
-- **`segments`:** The same stats for each segment.
+- **Summary:** `durationSec`, `distanceM`, `avgSplit`, `avgRate`, `avgWatts`, `avgHr`, `maxHr`, `weightKg`, `calories`, `strokes`, `completed`.
+- **`segments`:** The same stats for each segment, including `calories`.
 - **`samples`:** One row per second, with columns `t_s`, `distance_m`, `stroke_rate_spm`, `split_500m_s`, `watts`, `heart_rate_bpm`.
 
 Watts over USB are read from the S4's own register (`088`) and haven't been checked against the S4 display yet.

@@ -49,6 +49,8 @@ const DEFAULT_SETTINGS = {
   ghRepo: '',
   ghBranch: 'main',
   ghToken: '',
+  weightKg: null,     // last weight entered, used to prefill the prompt
+  weightUnit: 'kg',   // 'kg' or 'lb'
 };
 
 export function loadSettings() {
